@@ -75,9 +75,10 @@ func signalColor(_ rssi: Int?) -> NSColor {
 }
 
 // MARK: history (timestamped, saved to disk)
-// Full 2-second detail for the last day; older samples are averaged into 1-minute points and kept for a week.
+// Full 2-second detail for the last day, 1-minute averages for the last week, 30-minute averages up to a year.
 let rawAge: Double = 86400
-let maxAge: Double = 7 * 86400
+let minuteAge: Double = 7 * 86400
+let maxAge: Double = 365 * 86400
 let historyURL: URL = {
     let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("RouterStats")
     try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
@@ -86,7 +87,7 @@ let historyURL: URL = {
 struct History: Codable {
     var t: [Double] = [], cpu: [Double] = [], mem: [Double] = [], down: [Double] = [], up: [Double] = [], cores: [[Double]] = []
     var temp: [Double] = [], ping: [Double] = [], dev: [Double] = [], devices: [Double] = []
-    var compacted = 0   // samples [0, compacted) are already 1-minute averages
+    var compacted = 0   // samples [0, compacted) are already averaged
 
     init() {}
     init(from d: Decoder) throws {   // tolerate files from older versions
@@ -110,7 +111,8 @@ struct History: Codable {
         if cut - compacted > 500 { compact(upTo: cut) }   // in chunks, so this runs about every 15 minutes
     }
 
-    /// Average samples [0, end) into 1-minute points (already-compacted points pass through unchanged)
+    /// Average samples [0, end) into 1-minute points, or 30-minute points once older than a week
+    /// (already-compacted points pass through unchanged)
     /// and drop anything older than `maxAge`.
     mutating func compact(upTo end: Int) {
         let newest = t.last ?? 0
@@ -123,8 +125,9 @@ struct History: Codable {
         let all = (0..<cols.count).map(series)   // copies; fine at ~15-minute intervals
         var i = 0
         while i < end {
-            let minute = floor(t[i] / 60); var j = i
-            while j < end && floor(t[j] / 60) == minute { j += 1 }
+            func width(_ x: Double) -> Double { x < newest - minuteAge ? 1800 : 60 }
+            let w = width(t[i]), slot = floor(t[i] / w); var j = i
+            while j < end && width(t[j]) == w && floor(t[j] / w) == slot { j += 1 }
             if t[i] >= newest - maxAge {
                 nt.append(t[i])
                 for c in cols.indices {
@@ -288,7 +291,7 @@ final class Panel: NSView {
 }
 
 // MARK: hover flyout (history for the hovered section, adjustable range, crosshair tooltip)
-let ranges: [(String, Double)] = [("10 Minutes", 600), ("1 Hour", 3600), ("3 Hours", 10800), ("6 Hours", 21600), ("12 Hours", 43200), ("24 Hours", 86400), ("3 Days", 259200), ("7 Days", 604800)]
+let ranges: [(String, Double)] = [("10 Minutes", 600), ("1 Hour", 3600), ("3 Hours", 10800), ("6 Hours", 21600), ("12 Hours", 43200), ("24 Hours", 86400), ("3 Days", 259200), ("7 Days", 604800), ("1 Month", 2_592_000), ("3 Months", 7_776_000), ("1 Year", 31_536_000)]
 func drawOpt(_ vals: [Double?], in g: NSRect, color: NSColor, max m: Double = 100) {
     let w = g.width / CGFloat(vals.count); color.setFill()
     for (i, v) in vals.enumerated() { guard let v else { continue }
@@ -717,6 +720,8 @@ final class App: NSObject, NSApplicationDelegate {
 if CommandLine.arguments.contains("--selftest-history") {
     var h = History(); var smp = Sample(); smp.cores = [10, 20]
     let start = 1_700_000_000.0, step = 2.0, total = Int(9 * 86400 / step)
+    let longAgo = 1_700_000_000.0 - 400 * 86400
+    for k in 0..<(400 * 1440) { smp.cpu = 50; h.push(smp, at: longAgo + Double(k) * 60) }   // 400 days of older minute data
     for k in 0..<total { smp.cpu = Double(k % 100); smp.ping = k % 10 == 0 ? -1 : 5; h.push(smp, at: start + Double(k) * step) }
     let now = start + Double(total - 1) * step
     let oldest = now - h.t[0], rawStart = h.t[h.compacted]
@@ -727,6 +732,7 @@ if CommandLine.arguments.contains("--selftest-history") {
                  h.t.count, h.compacted, oldest / 86400, (now - rawStart) / 3600, "\(sorted)", "\(lens.count == 1)", "\(minuteGaps)", h.ping[0]))
     let b = h.buckets(h.cpu, n: 90, range: 604800, now: now)
     print("7-day buckets with data:", b.compactMap { $0 }.count, "/ 90")
+    print("1-year buckets with data:", h.buckets(h.cpu, n: 90, range: 31_536_000, now: now).compactMap { $0 }.count, "/ 90")
     let data = try! JSONEncoder().encode(h); print("json MB:", Double(data.count) / 1e6)
     let r = try! JSONDecoder().decode(History.self, from: data); print("reload points:", r.t.count, "compacted:", r.compacted)
     exit(0)
