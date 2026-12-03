@@ -13,7 +13,9 @@ echo "Building…"
 rm -rf build && mkdir -p build/RouterStats.app/Contents/MacOS
 swiftc -O Sources/*.swift -o build/RouterStats.app/Contents/MacOS/RouterStats
 cp Info.plist build/RouterStats.app/Contents/Info.plist
-codesign --force --sign - build/RouterStats.app
+# Ad-hoc signatures change on every build, so macOS asks for Keychain access again after each reinstall.
+# Set SIGN_IDENTITY to a certificate from `security find-identity -p codesigning -v` to keep one "Always Allow".
+codesign --force --sign "${SIGN_IDENTITY:--}" build/RouterStats.app
 
 echo "Installing to ${APP}…"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true

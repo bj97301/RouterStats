@@ -84,6 +84,7 @@ The format is unchanged. It's one JSON object of parallel arrays, all the same l
 **The icon doesn't appear in the menu bar**
 - Menu bar managers like Bartender or Ice hide new items by default. Set RouterStats to always show.
 - Check **System Settings → Menu Bar → Allow in the Menu Bar** and make sure RouterStats is on.
+- If macOS asks again for Keychain access after every reinstall, install with a real signing certificate: `SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./install.sh`, then choose Always Allow once.
 - If you started the app from a terminal or another app, macOS may file its menu bar item under that app instead. Start it with `./install.sh` (it runs through launchd) or log out and back in.
 
 **"The router rejected that username or password"**: check you can sign in to the router's web page with the same login. After several failed attempts ASUS routers block logins for a few minutes.

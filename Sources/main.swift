@@ -21,6 +21,21 @@ struct Sample {
     var devices: [Device] = [], ports: [(String, String)] = []
     var firmware = "", update = false
     var mem: Double { memUsed / memTotal }
+
+    /// Panel fields added to latest.json (see README for the schema).
+    var latestExtras: [String: Any] {
+        func key(_ band: String) -> String { band == "Wired" ? "wired" : band.replacingOccurrences(of: " GHz", with: "") }
+        var byBand = ["2.4": 0, "5": 0, "6": 0, "wired": 0]
+        for d in devices { byBand[key(d.band), default: 0] += 1 }
+        let list: [[String: Any]] = devices.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.prefix(150).map {
+            ["name": $0.name, "band": key($0.band), "ip": $0.ip, "rssi": $0.rssi.map { $0 as Any } ?? NSNull()]
+        }
+        return ["memUsedMB": (memUsed / 1024).rounded(), "memTotalMB": (memTotal / 1024).rounded(),
+                "connected": online, "publicIp": publicIP.isEmpty ? NSNull() : publicIP,
+                "pingTarget": pingTarget, "loss": loss, "devicesByBand": byBand, "deviceList": list,
+                "ports": ports.map { ["name": $0.0, "speed": $0.1] },
+                "uptime": uptime, "firmware": firmware, "firmwareUpdate": update]
+    }
 }
 
 // MARK: drawing helpers
@@ -147,10 +162,11 @@ struct History: Codable {
     static func load() -> History { (try? JSONDecoder().decode(History.self, from: Data(contentsOf: historyURL))) ?? History() }
     func save() { try? JSONEncoder().encode(self).write(to: historyURL, options: .atomic) }
     /// Newest point only, same units as history.json, for near-live readers (latest.json, ~300 bytes every 15 s).
-    func saveLatest() {
+    func saveLatest(extra: [String: Any] = [:]) {
         guard let i = t.indices.last else { return }
-        let o: [String: Any] = ["t": t[i], "cpu": cpu[i], "cores": cores.map { $0[i] }, "mem": mem[i], "temp": temp[i],
+        var o: [String: Any] = ["t": t[i], "cpu": cpu[i], "cores": cores.map { $0[i] }, "mem": mem[i], "temp": temp[i],
                                 "down": down[i], "up": up[i], "ping": ping[i], "dev": dev[i], "devices": devices[i]]
+        o.merge(extra) { a, _ in a }
         try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys)
             .write(to: historyURL.deletingLastPathComponent().appendingPathComponent("latest.json"), options: .atomic)
     }
@@ -738,7 +754,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         h.push(s)
         if Date().timeIntervalSince(lastSave) > saveInterval { h.save(); lastSave = Date() }
-        if Date().timeIntervalSince(lastLatest) >= 15 { h.saveLatest(); lastLatest = Date() }
+        if Date().timeIntervalSince(lastLatest) >= 15 { h.saveLatest(extra: s.latestExtras); lastLatest = Date() }
     }
 }
 
@@ -758,6 +774,10 @@ if CommandLine.arguments.contains("--selftest-history") {
     let b = h.buckets(h.cpu, n: 90, range: 604800, now: now)
     print("7-day buckets with data:", b.compactMap { $0 }.count, "/ 90")
     print("1-year buckets with data:", h.buckets(h.cpu, n: 90, range: 31_536_000, now: now).compactMap { $0 }.count, "/ 90")
+    var ls = Sample(); ls.devices = [Device(name: "a", ip: "1", band: "5 GHz", rssi: -50, wired: false), Device(name: "b", ip: "2", band: "Wired", rssi: nil, wired: true)]; ls.ports = [("WAN", "10G")]
+    var lo: [String: Any] = ["t": 1]; lo.merge(ls.latestExtras) { a, _ in a }
+    print("latest valid:", JSONSerialization.isValidJSONObject(lo))
+    print(String(data: try! JSONSerialization.data(withJSONObject: lo, options: .sortedKeys), encoding: .utf8)!)
     let data = try! JSONEncoder().encode(h); print("json MB:", Double(data.count) / 1e6)
     let r = try! JSONDecoder().decode(History.self, from: data); print("reload points:", r.t.count, "compacted:", r.compacted)
     exit(0)
