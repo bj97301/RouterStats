@@ -17,6 +17,7 @@ codesign --force --sign - build/RouterStats.app
 
 echo "Installing to ${APP}…"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+for _ in $(seq 20); do launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done   # wait for the old copy to finish saving and exit
 pkill -x RouterStats 2>/dev/null || true
 mkdir -p "$HOME/Applications"
 rm -rf "$APP" && cp -R build/RouterStats.app "$APP"

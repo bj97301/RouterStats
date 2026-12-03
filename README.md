@@ -76,7 +76,8 @@ Ping runs from your Mac (`/sbin/ping`), so it doesn't add load to the router. Pi
 History is kept for a year in `~/Library/Application Support/RouterStats/history.json`: full 2-second detail for the last 24 hours, one averaged point per minute for the last week, then one per 30 minutes (about 2.5 MB for a full year). To spare your SSD, the file is rewritten only every 15 minutes, and also when RouterStats quits, the Mac sleeps or shuts down, or launchd stops it.
 
 The format is unchanged. It's one JSON object of parallel arrays, all the same length and oldest first:
-`t` (Unix seconds), `cpu` (%), `mem` (% used), `down`/`up` (bytes/s), `temp` (°C), `ping`/`dev` (ms), `devices` (count), `cores` (array of per-core % arrays), and `compacted` (the number of leading points that are averages). `-1` means no reading. Tools that read it should open it read-only and expect data up to 15 minutes old. It only covers the time your Mac was awake with RouterStats running.
+`t` (Unix seconds), `cpu` (%), `mem` (% used), `down`/`up` (bytes/s), `temp` (°C), `ping`/`dev` (ms), `devices` (count), `cores` (array of per-core % arrays), and `compacted` (the number of leading points that are averages). `-1` means no reading. Tools that read it should open it read-only and expect data up to 15 minutes old. For near-live values, read `latest.json` in the same folder instead. It holds the newest reading as one flat object with the same keys and units (`cores` is a flat array), about 300 bytes, rewritten atomically every 15 seconds:
+`{"cores":[3,5,2,4],"cpu":3.5,"dev":1.2,"devices":42,"down":51234,"mem":38.1,"ping":12.4,"t":1796342400.1,"temp":61,"up":8123}` It only covers the time your Mac was awake with RouterStats running.
 
 ## Troubleshooting
 

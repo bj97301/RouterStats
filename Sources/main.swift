@@ -146,6 +146,14 @@ struct History: Codable {
     }
     static func load() -> History { (try? JSONDecoder().decode(History.self, from: Data(contentsOf: historyURL))) ?? History() }
     func save() { try? JSONEncoder().encode(self).write(to: historyURL, options: .atomic) }
+    /// Newest point only, same units as history.json, for near-live readers (latest.json, ~300 bytes every 15 s).
+    func saveLatest() {
+        guard let i = t.indices.last else { return }
+        let o: [String: Any] = ["t": t[i], "cpu": cpu[i], "cores": cores.map { $0[i] }, "mem": mem[i], "temp": temp[i],
+                                "down": down[i], "up": up[i], "ping": ping[i], "dev": dev[i], "devices": devices[i]]
+        try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys)
+            .write(to: historyURL.deletingLastPathComponent().appendingPathComponent("latest.json"), options: .atomic)
+    }
 
     // Average `series` into n time buckets covering the last `range` seconds. nil = no data; negative values are skipped.
     func buckets(_ series: [Double], n: Int, range: Double, now: Double = Date().timeIntervalSince1970) -> [Double?] {
@@ -474,7 +482,7 @@ final class App: NSObject, NSApplicationDelegate {
     var client: RouterClient?
     var setup: SetupWindow?
     var prevCPU: [String: (Double, Double)] = [:], prevNet: (Double, Double, Date)?
-    var h = History.load(), s = Sample(), failed = false, lastSave = Date()
+    var h = History.load(), s = Sample(), failed = false, lastSave = Date(), lastLatest = Date.distantPast
     var pollCount = 0
     var clickMonitor: Any?
 
@@ -730,6 +738,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         h.push(s)
         if Date().timeIntervalSince(lastSave) > saveInterval { h.save(); lastSave = Date() }
+        if Date().timeIntervalSince(lastLatest) >= 15 { h.saveLatest(); lastLatest = Date() }
     }
 }
 
