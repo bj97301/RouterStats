@@ -77,7 +77,23 @@ History is kept for a year in `~/Library/Application Support/RouterStats/history
 
 The format is unchanged. It's one JSON object of parallel arrays, all the same length and oldest first:
 `t` (Unix seconds), `cpu` (%), `mem` (% used), `down`/`up` (bytes/s), `temp` (°C), `ping`/`dev` (ms), `devices` (count), `cores` (array of per-core % arrays), and `compacted` (the number of leading points that are averages). `-1` means no reading. Tools that read it should open it read-only and expect data up to 15 minutes old. For near-live values, read `latest.json` in the same folder instead. It holds the newest reading as one flat object with the same keys and units (`cores` is a flat array), about 300 bytes, rewritten atomically every 15 seconds:
-`{"cores":[3,5,2,4],"cpu":3.5,"dev":1.2,"devices":42,"down":51234,"mem":38.1,"ping":12.4,"t":1796342400.1,"temp":61,"up":8123}` It only covers the time your Mac was awake with RouterStats running.
+`{"cores":[3,5,2,4],"cpu":3.5,"dev":1.2,"devices":42,"down":51234,"mem":38.1,"ping":12.4,"t":1796342400.1,"temp":61,"up":8123}`
+
+It also carries the rest of the panel, refreshed every 2 s in the app (devices, ports and firmware every 30 s):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `memUsedMB`, `memTotalMB` | number | router RAM in MB |
+| `connected` | bool | router reports its internet link up |
+| `publicIp` | string or null | WAN address |
+| `pingTarget` | string | host pinged from the Mac |
+| `loss` | number | ping loss %, 0–100 |
+| `devicesByBand` | object | `{"2.4": n, "5": n, "6": n, "wired": n}` |
+| `deviceList` | array | `[{"name", "band", "ip", "rssi"}]`, sorted by name, at most 150. `band` uses the keys above; `rssi` is dBm or null |
+| `ports` | array | `[{"name": "WAN", "speed": "10G"}]`, `speed` is `-` when unplugged |
+| `uptime` | number | router uptime in seconds |
+| `firmware` | string | e.g. `3.0.0.6.102_37000` |
+| `firmwareUpdate` | bool | the router says an update is available | It only covers the time your Mac was awake with RouterStats running.
 
 ## Troubleshooting
 
