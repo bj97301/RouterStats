@@ -90,7 +90,7 @@ It also carries the rest of the panel, refreshed every 2 s in the app (devices, 
 | `loss` | number | ping loss %, 0–100 |
 | `devicesByBand` | object | `{"2.4": n, "5": n, "6": n, "wired": n}` |
 | `deviceList` | array | `[{"name", "band", "ip", "rssi"}]`, sorted by name, at most 150. `band` uses the keys above; `rssi` is dBm or null |
-| `ports` | array | `[{"name": "WAN", "speed": "10G"}]`, `speed` is `-` when unplugged |
+| `ports` | array | `[{"name": "WAN", "speed": "10G"}]`, `speed` is `–` (en dash) when unplugged |
 | `uptime` | number | router uptime in seconds |
 | `firmware` | string | e.g. `3.0.0.6.102_37000` |
 | `firmwareUpdate` | bool | the router says an update is available | It only covers the time your Mac was awake with RouterStats running.
