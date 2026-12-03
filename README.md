@@ -73,7 +73,10 @@ RouterStats uses the router's own web API, the same `login.cgi` and `appGet.cgi`
 
 Ping runs from your Mac (`/sbin/ping`), so it doesn't add load to the router. Ping deviation is the change from one ping to the next, the same way the ASUS Game Dashboard calculates it.
 
-History is kept for a year in `~/Library/Application Support/RouterStats/history.json`: full 2-second detail for the last 24 hours, one averaged point per minute for the last week, then one per 30 minutes (about 2.5 MB for a full year). It only covers the time your Mac was awake with RouterStats running.
+History is kept for a year in `~/Library/Application Support/RouterStats/history.json`: full 2-second detail for the last 24 hours, one averaged point per minute for the last week, then one per 30 minutes (about 2.5 MB for a full year). To spare your SSD, the file is rewritten only every 15 minutes, and also when RouterStats quits, the Mac sleeps or shuts down, or launchd stops it.
+
+The format is unchanged. It's one JSON object of parallel arrays, all the same length and oldest first:
+`t` (Unix seconds), `cpu` (%), `mem` (% used), `down`/`up` (bytes/s), `temp` (°C), `ping`/`dev` (ms), `devices` (count), `cores` (array of per-core % arrays), and `compacted` (the number of leading points that are averages). `-1` means no reading. Tools that read it should open it read-only and expect data up to 15 minutes old. It only covers the time your Mac was awake with RouterStats running.
 
 ## Troubleshooting
 

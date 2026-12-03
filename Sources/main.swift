@@ -79,6 +79,7 @@ func signalColor(_ rssi: Int?) -> NSColor {
 let rawAge: Double = 86400
 let minuteAge: Double = 7 * 86400
 let maxAge: Double = 365 * 86400
+let saveInterval: Double = 15 * 60   // history.json is rewritten this often (plus on quit, sleep and SIGTERM)
 let historyURL: URL = {
     let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("RouterStats")
     try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
@@ -491,6 +492,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        watchForShutdown()
         item.autosaveName = "RouterStats"
         item.isVisible = true
         if let b = item.button { b.target = self; b.action = #selector(clicked); b.sendAction(on: [.leftMouseUp, .rightMouseUp]) }
@@ -601,6 +603,20 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ n: Notification) { h.save() }
+
+    /// History is rewritten only every 15 minutes (to spare the SSD), so also save before sleep,
+    /// logout and launchd's SIGTERM (`launchctl kickstart -k`, uninstall), which skip applicationWillTerminate.
+    var sigterm: DispatchSourceSignal?
+    func watchForShutdown() {
+        let ws = NSWorkspace.shared.notificationCenter
+        for n in [NSWorkspace.willSleepNotification, NSWorkspace.willPowerOffNotification] {
+            ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.h.save(); self?.lastSave = Date() }
+        }
+        signal(SIGTERM, SIG_IGN)
+        let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        src.setEventHandler { [weak self] in self?.h.save(); exit(0) }
+        src.resume(); sigterm = src
+    }
 
     @objc func openMap() {
         guard let u = Config.current?.baseURL?.appendingPathComponent("index.asp") else { return }
@@ -713,7 +729,7 @@ final class App: NSObject, NSApplicationDelegate {
             s.update = ["1", "2"].contains(d["webs_state_flag"] as? String ?? "0")
         }
         h.push(s)
-        if Date().timeIntervalSince(lastSave) > 60 { h.save(); lastSave = Date() }
+        if Date().timeIntervalSince(lastSave) > saveInterval { h.save(); lastSave = Date() }
     }
 }
 
